@@ -3,6 +3,7 @@
 #include "application_state.hh"
 #include "base_thread.hh"
 #include "hal/i_display.hh"
+#include "i_display_properties.hh"
 #include "image.hh"
 #include "tile.hh"
 
@@ -82,7 +83,7 @@ private:
     etl::queue_spsc_atomic<uint32_t, kTileCacheSize> m_tile_requests;
     os::binary_semaphore m_tile_request_semaphore {0};
 
-    ApplicationState::PartialReadOnlyCache<AS::configuration> m_state_cache;
+    ApplicationState::PartialReadOnlyCache<AS::configuration::color_mode> m_state_cache;
     ColorMode m_color_mode {ColorMode::kColor};
 
     mutable etl::mutex m_mutex;

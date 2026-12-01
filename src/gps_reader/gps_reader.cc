@@ -102,7 +102,6 @@ GpsReader::OnActivation()
         return std::nullopt;
     }
 
-    auto conf = m_application_state.Get<AS::configuration>();
     auto qw =
         m_application_state.CheckoutQueuedWriter<AS::position, AS::pixel_position, AS::gps_status>();
 
@@ -115,8 +114,8 @@ GpsReader::OnActivation()
     auto pixel_position = gps::PositionToPoint(m_map_metadata, *m_position);
 
     // Adjust the GPS data
-    pixel_position.x += conf->longitude_adjustment;
-    pixel_position.y += conf->latitude_adjustment;
+    pixel_position.x += m_application_state.Get<AS::configuration::longitude_adjustment>();
+    pixel_position.y += m_application_state.Get<AS::configuration::latitude_adjustment>();
 
     qw.Set<AS::position>(mangled);
     qw.Set<AS::pixel_position>(pixel_position);

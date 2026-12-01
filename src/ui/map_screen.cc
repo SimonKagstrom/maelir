@@ -135,8 +135,7 @@ UserInterface::MapScreen::Update()
     char buf[64];
 
     auto& state = m_parent.m_application_state;
-    auto conf = state.Get<AS::configuration>();
-    auto show_speedometer = conf->show_speedometer;
+    auto show_speedometer = state.Get<AS::configuration::show_speedometer>();
     auto show_trip_computer = m_zoom_level > 1 && m_state != State::kSelectDestination;
 
     if (m_state == State::kSelectDestination)
@@ -172,8 +171,8 @@ UserInterface::MapScreen::Update()
         snprintf(buf,
                  sizeof(buf),
                  "x %d, y %d\n%s\n%s",
-                 conf->longitude_adjustment,
-                 conf->latitude_adjustment,
+                 state.Get<AS::configuration::longitude_adjustment>(),
+                 state.Get<AS::configuration::latitude_adjustment>(),
                  first_sym,
                  second_sym);
 
@@ -770,10 +769,8 @@ UserInterface::MapScreen::OnInputSelectDestination(hal::IInput::Event event)
         {
             if (m_parent.m_select_position == PositionSelection::kHome)
             {
-                auto ps = m_parent.m_application_state.CheckoutPartialSnapshot<AS::configuration>();
-
-                ps.GetWritableReference<AS::configuration>().home_position =
-                    PointToLandIndex(m_crosshair_position, m_parent.m_land_mask_row_size);
+                m_parent.m_application_state.Set<AS::configuration::home_position>(
+                    PointToLandIndex(m_crosshair_position, m_parent.m_land_mask_row_size));
             }
             else if (m_parent.m_select_position == PositionSelection::kNewRoute)
             {
@@ -799,8 +796,11 @@ UserInterface::MapScreen::OnInputSelectDestination(hal::IInput::Event event)
 void
 UserInterface::MapScreen::OnInputAdjustGps(hal::IInput::Event event)
 {
-    auto ps = m_parent.m_application_state.CheckoutPartialSnapshot<AS::configuration>();
-    auto& conf = ps.GetWritableReference<AS::configuration>();
+    using Conf = AS::configuration;
+    auto ps = m_parent.m_application_state
+                  .CheckoutPartialSnapshot<Conf::latitude_adjustment, Conf::longitude_adjustment>();
+    auto& latitude_adjustment = ps.GetWritableReference<Conf::latitude_adjustment>();
+    auto& longitude_adjustment = ps.GetWritableReference<Conf::longitude_adjustment>();
     int8_t long_diff = m_parent.m_position_select_vertical ? 0 : 1;
     int8_t lat_diff = m_parent.m_position_select_vertical ? 1 : 0;
 
@@ -821,12 +821,12 @@ UserInterface::MapScreen::OnInputAdjustGps(hal::IInput::Event event)
         }
         break;
     case hal::IInput::EventType::kLeft:
-        conf.latitude_adjustment += -1 * lat_diff;
-        conf.longitude_adjustment += -1 * long_diff;
+        latitude_adjustment += -1 * lat_diff;
+        longitude_adjustment += -1 * long_diff;
         break;
     case hal::IInput::EventType::kRight:
-        conf.latitude_adjustment += lat_diff;
-        conf.longitude_adjustment += long_diff;
+        latitude_adjustment += lat_diff;
+        longitude_adjustment += long_diff;
         break;
     default:
         break;

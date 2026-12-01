@@ -40,7 +40,7 @@ endif()
 find_package(Qt6 REQUIRED COMPONENTS Widgets Network)
 
 add_subdirectory(.. maelir)
-add_subdirectory(../external/libmaelir/qt libmaelir_qt)
+add_subdirectory(../external/libmaelir/ports/qt libmaelir_qt)
 add_subdirectory(uart_bridge)
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     # PNGdec does unaligned accesses on purpose

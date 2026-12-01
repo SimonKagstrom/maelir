@@ -15,7 +15,7 @@ target_link_libraries(${COMPONENT_TARGET}
     ota_updater
     httpd_ota_updater_esp32
     job_pool_thread
-    os_esp32
+    os_implementation
     nvm_esp32
     uart_esp32
     storage

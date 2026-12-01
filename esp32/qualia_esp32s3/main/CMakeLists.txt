@@ -15,7 +15,7 @@ target_link_libraries(${COMPONENT_TARGET}
     i2c_gps_esp32
     job_pool_thread
     nvm_esp32
-    os_esp32
+    os_implementation
     ota_updater
     st7701_rgb_esp32
     storage

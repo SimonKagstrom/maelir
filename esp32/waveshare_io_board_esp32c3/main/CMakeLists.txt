@@ -8,7 +8,7 @@ target_link_libraries(${COMPONENT_TARGET}
     idf::esp_partition
     encoder_input
     uart_gps_esp32
-    os_esp32
+    os_implementation
     nvm_esp32
     gps_listener
     button_debouncer

@@ -9,6 +9,7 @@ PUBLIC
 
 target_link_libraries(tile_producer
 PUBLIC
+    display_properties
     painter
     gps_reader
     application_state

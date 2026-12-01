@@ -3,6 +3,9 @@
 #include <cstddef>
 #include <ranges>
 #include <string_view>
+#include <utility>
+
+using Conf = AS::configuration;
 
 enum class Key
 {
@@ -92,20 +95,26 @@ Storage::Storage(hal::INvm& nvm,
     , m_route_listener(std::move(route_listener))
     , m_state_cache(application_state)
 {
-    auto ps =
-        m_application_state.CheckoutPartialSnapshot<AS::configuration, AS::stored_positions>();
-    auto& conf = ps.GetWritableReference<AS::configuration>();
-    auto& stored_positions = ps.GetWritableReference<AS::stored_positions>();
+    auto qw = m_application_state.CheckoutQueuedWriter<AS::configuration, AS::stored_positions>();
 
-    conf.color_mode =
+    auto color_mode =
         m_nvm.Get<ColorMode>(KeyToString(Key::kColorMode)).value_or(ColorMode::kColor);
+    if (std::to_underlying(color_mode) >= std::to_underlying(ColorMode::kValueCount))
+    {
+        // E.g., a corrupt NVM
+        color_mode = ColorMode::kColor;
+    }
+    qw.Set<Conf::color_mode>(color_mode);
 
-    conf.home_position = m_nvm.Get<IndexType>(KeyToString(Key::kHome)).value_or(0);
-    conf.latitude_adjustment = m_nvm.Get<int8_t>(KeyToString(Key::kLatitudeAdjustment)).value_or(0);
-    conf.longitude_adjustment = m_nvm.Get<int8_t>(KeyToString(Key::kLongitudeAdjustment)).value_or(0);
-    conf.show_speedometer = m_nvm.Get<bool>(KeyToString(Key::kSpeedometer)).value_or(true);
+    qw.Set<Conf::home_position>(m_nvm.Get<IndexType>(KeyToString(Key::kHome)).value_or(0));
+    qw.Set<Conf::latitude_adjustment>(
+        m_nvm.Get<int8_t>(KeyToString(Key::kLatitudeAdjustment)).value_or(0));
+    qw.Set<Conf::longitude_adjustment>(
+        m_nvm.Get<int8_t>(KeyToString(Key::kLongitudeAdjustment)).value_or(0));
+    qw.Set<Conf::show_speedometer>(
+        m_nvm.Get<bool>(KeyToString(Key::kSpeedometer)).value_or(true));
 
-    stored_positions.positions.clear();
+    StoredPositions stored_positions;
     for (unsigned i = 0; i < kMaxStoredPositions; i++)
     {
         auto key = KeyToString(static_cast<Key>(std::to_underlying(Key::kRoute0) + i));
@@ -116,6 +125,7 @@ Storage::Storage(hal::INvm& nvm,
             stored_positions.positions.push_back(*position);
         }
     }
+    qw.Set<AS::stored_positions>(std::move(stored_positions));
 
     m_route_listener->AwakeOn(GetNotifier());
 }
@@ -132,34 +142,16 @@ Storage::OnActivation()
 {
     auto& co = m_state_cache.Pull();
 
-    if (co.IsChanged<AS::configuration>() || co.IsChanged<AS::stored_positions>())
-    {
-        printf("Configuration changed, writing to NVM...\n");
-    }
-
-    co.OnChangedValue<AS::configuration>([this](auto& old_conf, auto& new_conf) {
-        if (old_conf.home_position != new_conf.home_position)
-        {
-            m_nvm.Set<IndexType>(KeyToString(Key::kHome), new_conf.home_position);
-        }
-        if (old_conf.latitude_adjustment != new_conf.latitude_adjustment)
-        {
-            m_nvm.Set<int8_t>(KeyToString(Key::kLatitudeAdjustment), new_conf.latitude_adjustment);
-        }
-        if (old_conf.longitude_adjustment != new_conf.longitude_adjustment)
-        {
-            m_nvm.Set<int8_t>(KeyToString(Key::kLongitudeAdjustment),
-                              new_conf.longitude_adjustment);
-        }
-        if (old_conf.show_speedometer != new_conf.show_speedometer)
-        {
-            m_nvm.Set<bool>(KeyToString(Key::kSpeedometer), new_conf.show_speedometer);
-        }
-        if (old_conf.color_mode != new_conf.color_mode)
-        {
-            m_nvm.Set<ColorMode>(KeyToString(Key::kColorMode), new_conf.color_mode);
-        }
-    });
+    co.OnNewValue<Conf::home_position>(
+        [this](auto value) { m_nvm.Set<IndexType>(KeyToString(Key::kHome), value); });
+    co.OnNewValue<Conf::latitude_adjustment>(
+        [this](auto value) { m_nvm.Set<int8_t>(KeyToString(Key::kLatitudeAdjustment), value); });
+    co.OnNewValue<Conf::longitude_adjustment>(
+        [this](auto value) { m_nvm.Set<int8_t>(KeyToString(Key::kLongitudeAdjustment), value); });
+    co.OnNewValue<Conf::show_speedometer>(
+        [this](auto value) { m_nvm.Set<bool>(KeyToString(Key::kSpeedometer), value); });
+    co.OnNewValue<Conf::color_mode>(
+        [this](auto value) { m_nvm.Set<ColorMode>(KeyToString(Key::kColorMode), value); });
 
     co.OnNewValue<AS::stored_positions>([this](const auto& new_stored_positions) {
         for (unsigned i = 0; i < kMaxStoredPositions; i++)

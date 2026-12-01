@@ -18,8 +18,24 @@ parameters:
   route_total_meters:
     type: uint32_t
 
+  # The settings, all stored in the NVM. Extends libmaelir's configuration group
   configuration:
-    type: struct ConfigurationSettings
+    show_speedometer:
+      type: bool
+
+    color_mode:
+      type: enum ColorMode
+
+    # In pixels
+    latitude_adjustment:
+      type: int8_t
+
+    longitude_adjustment:
+      type: int8_t
+
+    # An IndexType (land index)
+    home_position:
+      type: uint32_t
 
   stored_positions:
     type: struct StoredPositions

@@ -5,5 +5,10 @@ application_state:
   route_passed_meters: 0
   route_total_meters: 0
   stored_positions: {}
-  configuration: {}
+  configuration:
+    show_speedometer: true
+    color_mode: ColorMode::kColor
+    latitude_adjustment: 0
+    longitude_adjustment: 0
+    home_position: 0
   pixel_position: {}

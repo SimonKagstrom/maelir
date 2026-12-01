@@ -188,7 +188,8 @@ TileProducer::TileProducer(ApplicationState& application_state, const MapMetadat
     , m_tile_row_size(map_metadata.tile_row_size)
     , m_tile_rows(map_metadata.tile_rows)
     , m_application_state(application_state)
-    , m_state_listener(application_state.AttachListener<AS::configuration>(GetSemaphore()))
+    , m_state_listener(
+          application_state.AttachListener<AS::configuration::color_mode>(GetSemaphore()))
     , m_state_cache(application_state)
 {
     // Including the default land/empty tile
@@ -253,7 +254,7 @@ TileProducer::IsCached(const Point& point) const
 void
 TileProducer::OnStartup()
 {
-    m_color_mode = m_application_state.Get<AS::configuration>()->color_mode;
+    m_color_mode = m_application_state.Get<AS::configuration::color_mode>();
 }
 
 std::optional<milliseconds>
@@ -262,19 +263,16 @@ TileProducer::OnActivation()
     auto& co = m_state_cache.Pull();
     uint32_t requested_index = 0;
 
-    co.OnChangedValue<AS::configuration>([this](auto& old_conf, auto& new_conf) {
-        if (new_conf.color_mode != old_conf.color_mode)
-        {
-            m_color_mode = new_conf.color_mode;
+    co.OnNewValue<AS::configuration::color_mode>([this](auto color_mode) {
+        m_color_mode = color_mode;
 
-            // Drop all cached data
-            std::scoped_lock lock(m_mutex);
-            m_tiles.clear();
-            m_tile_request_order.clear();
-            m_tile_index_to_cache.clear();
-            m_tile_index_to_cache.resize(m_tile_count);
-            std::ranges::fill(m_tile_index_to_cache, kInvalidTileIndex);
-        }
+        // Drop all cached data
+        std::scoped_lock lock(m_mutex);
+        m_tiles.clear();
+        m_tile_request_order.clear();
+        m_tile_index_to_cache.clear();
+        m_tile_index_to_cache.resize(m_tile_count);
+        std::ranges::fill(m_tile_index_to_cache, kInvalidTileIndex);
     });
 
     while (m_tile_requests.pop(requested_index))

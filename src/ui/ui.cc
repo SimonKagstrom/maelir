@@ -59,7 +59,7 @@ UserInterface::OnStartup()
 {
     assert(m_lvgl_display == nullptr);
 
-    m_position = LandIndexToPoint(m_application_state.Get<AS::configuration>()->home_position,
+    m_position = LandIndexToPoint(m_application_state.Get<AS::configuration::home_position>(),
                                   m_land_mask_row_size);
 
     lv_init();

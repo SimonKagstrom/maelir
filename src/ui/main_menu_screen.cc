@@ -38,8 +38,9 @@ UserInterface::MainMenuScreen::MainMenuScreen(UserInterface& parent,
 
         m_parent.m_route_service.RequestRoute(
             m_parent.m_position,
-            LandIndexToPoint(m_parent.m_application_state.Get<AS::configuration>()->home_position,
-                             m_parent.m_land_mask_row_size));
+            LandIndexToPoint(
+                m_parent.m_application_state.Get<AS::configuration::home_position>(),
+                m_parent.m_land_mask_row_size));
         m_on_close();
     });
 
@@ -98,22 +99,21 @@ UserInterface::MainMenuScreen::MainMenuScreen(UserInterface& parent,
     main.AddSeparator();
 
     auto& settings_page = main.AddSubPage("Settings");
-    auto conf = state.Get<AS::configuration>();
-
     settings_page.AddRollerEntry(
         "Map colors",
         std::span<const std::string_view>(kColorModeOptions),
-        kColorModeOptions[std::to_underlying(conf->color_mode)],
+        kColorModeOptions[std::to_underlying(state.Get<AS::configuration::color_mode>())],
         [this](auto which) {
-            auto ps = m_parent.m_application_state.CheckoutPartialSnapshot<AS::configuration>();
-            ps.GetWritableReference<AS::configuration>().color_mode =
-                static_cast<ColorMode>(which);
+            m_parent.m_application_state.Set<AS::configuration::color_mode>(
+                static_cast<ColorMode>(which));
         });
 
-    settings_page.AddBooleanEntry("Show speedometer", conf->show_speedometer, [this](auto value) {
-        auto ps = m_parent.m_application_state.CheckoutPartialSnapshot<AS::configuration>();
-        ps.GetWritableReference<AS::configuration>().show_speedometer = value;
-    });
+    settings_page.AddBooleanEntry(
+        "Show speedometer",
+        state.Get<AS::configuration::show_speedometer>(),
+        [this](auto value) {
+            m_parent.m_application_state.Set<AS::configuration::show_speedometer>(value);
+        });
 
     settings_page.AddBooleanEntry("Demo mode", state.Get<AS::demo_mode>(), [this](auto value) {
         m_parent.m_application_state.Set<AS::demo_mode>(value);

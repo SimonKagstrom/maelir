@@ -14,11 +14,18 @@ set(TOP ${CMAKE_CURRENT_LIST_DIR}/../../)
 
 add_subdirectory(${TOP} maelir)
 
-add_library(generated_application_state ALIAS maelir_application_state)
-add_library(messages ALIAS maelir_messages)
+# maelir doesn't use GadgetBridge, but the libmaelir tests need its state
+generate_application_state(maelir_unittest_application_state
+    BASE
+        maelir_application_state
+        libmaelir_gadget_bridge_application_state
+)
 
-# After the aliases above, so that the libmaelir tests use the maelir state and messages (which
-# include the common ones) instead of defining their own
+add_library(generated_application_state ALIAS maelir_unittest_application_state)
+
+# After the alias above, so that the libmaelir tests use the maelir state (which include the
+# common one) instead of defining their own. The messages are libmaelir's unittest ones, which
+# are a superset of the maelir messages
 add_subdirectory(${TOP}/external/libmaelir/test/unittest libmaelir_unittests)
 
 # PNGdec does unaligned accesses on purpose

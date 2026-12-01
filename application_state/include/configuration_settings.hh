@@ -12,14 +12,3 @@ enum class ColorMode : uint8_t
 
     kValueCount,
 };
-struct ConfigurationSettings
-{
-    bool show_speedometer {true};
-    ColorMode color_mode {ColorMode::kColor};
-    int8_t latitude_adjustment {0}; // In pixels
-    int8_t longitude_adjustment {0};
-
-    IndexType home_position {0};
-
-    bool operator==(const ConfigurationSettings& other) const = default;
-};

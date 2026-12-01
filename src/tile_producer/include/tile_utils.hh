@@ -3,6 +3,7 @@
 #include "generated_tiles.hh"
 #include "hal/i_display.hh"
 #include "hal/i_gps.hh"
+#include "i_display_properties.hh"
 #include "tile.hh"
 
 #include <optional>
