@@ -12,12 +12,7 @@
 namespace serializer
 {
 
-struct InputEventState
-{
-    hal::IInput::EventType event;
-    hal::IInput::State state;
-};
-
+/// Serialize a hal::RawGpsData or hal::IInput::EventType
 template <typename T>
 etl::vector<uint8_t, 32> Serialize(const T& data);
 
@@ -38,7 +33,7 @@ public:
 
     void PushData(std::span<const uint8_t> str);
 
-    std::variant<std::monostate, hal::RawGpsData, InputEventState> Deserialize();
+    std::variant<std::monostate, hal::RawGpsData, hal::IInput::EventType> Deserialize();
 
     // For unit testing
 protected:
@@ -55,7 +50,7 @@ private:
     etl::vector<uint8_t, 32> m_message_buffer;
 
     etl::queue<hal::RawGpsData, 8> m_gps_events;
-    etl::queue<InputEventState, 8> m_input_events;
+    etl::queue<hal::IInput::EventType, 8> m_input_events;
 
     uint8_t m_current_input {0};
     uint8_t m_message_length {0};

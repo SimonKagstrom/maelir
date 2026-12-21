@@ -189,7 +189,7 @@ TileProducer::TileProducer(ApplicationState& application_state, const MapMetadat
     , m_tile_rows(map_metadata.tile_rows)
     , m_application_state(application_state)
     , m_state_listener(
-          application_state.AttachListener<AS::configuration::color_mode>(GetSemaphore()))
+          application_state.AttachListener<AS::configuration::color_mode>(GetNotifier()))
     , m_state_cache(application_state)
 {
     // Including the default land/empty tile

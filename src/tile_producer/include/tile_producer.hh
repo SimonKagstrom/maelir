@@ -5,11 +5,11 @@
 #include "hal/i_display.hh"
 #include "i_display_properties.hh"
 #include "image.hh"
+#include "mutex.hh"
 #include "tile.hh"
 
 #include <atomic>
 #include <etl/list.h>
-#include <etl/mutex.h>
 #include <etl/queue_spsc_atomic.h>
 #include <etl/vector.h>
 #include <memory>
@@ -86,7 +86,7 @@ private:
     ApplicationState::PartialReadOnlyCache<AS::configuration::color_mode> m_state_cache;
     ColorMode m_color_mode {ColorMode::kColor};
 
-    mutable etl::mutex m_mutex;
+    mutable os::mutex m_mutex;
 };
 
 std::unique_ptr<Image> DecodePng(std::span<const uint8_t> data,

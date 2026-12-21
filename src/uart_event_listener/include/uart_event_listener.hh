@@ -19,15 +19,13 @@ private:
     std::optional<milliseconds> OnActivation() final;
 
     // IInput
-    void AttachListener(hal::IInput::IListener* listener) final;
-    hal::IInput::State GetState() final;
+    ListenerCookie AttachListener(std::function<void(Event)> on_event) final;
 
     // IGps Context: Another thread
     std::optional<hal::RawGpsData> WaitForData(IEventNotifier& notifier) final;
 
     hal::IUart& m_uart;
-    hal::IInput::State m_state {0};
-    hal::IInput::IListener* m_listener {nullptr};
+    std::function<void(Event)> m_on_event {[](auto) { /* NOP */ }};
     etl::queue_spsc_atomic<hal::RawGpsData, 16> m_gps_queue;
 
     std::array<uint8_t, 32> m_buffer;

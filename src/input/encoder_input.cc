@@ -1,65 +1,24 @@
 #include "encoder_input.hh"
 
-using namespace hal;
-
-namespace
-{
-
-class DummyListener : public IInput::IListener
-{
-public:
-    void OnInput(const IInput::Event& event) final
-    {
-    }
-};
-
-DummyListener g_dummy_listener;
-
-} // namespace
-
-
-EncoderInput::EncoderInput(RotaryEncoder& rotary_encoder,
-                           hal::IGpio& button)
-    : m_button(button)
-    , m_listener(&g_dummy_listener)
+EncoderInput::EncoderInput(RotaryEncoder& rotary_encoder, hal::IGpio& button)
 {
     m_rotary_listener =
         rotary_encoder.AttachIrqListener([this](RotaryEncoder::Direction direction) {
-            IInput::Event event = {
-                .type = direction == RotaryEncoder::Direction::kLeft ? IInput::EventType::kLeft
-                                                                     : IInput::EventType::kRight,
-            };
-            m_listener->OnInput(event);
+            m_on_event(
+                {direction == RotaryEncoder::Direction::kLeft ? EventType::kLeft : EventType::kRight,
+                 0,
+                 0});
         });
 
-    m_button_listener = m_button.AttachIrqListener([this](bool state) {
-        if (m_listener)
-        {
-            IInput::Event event = {
-                .type = state ? IInput::EventType::kButtonDown : IInput::EventType::kButtonUp,
-            };
-            m_listener->OnInput(event);
-        }
+    m_button_listener = button.AttachIrqListener([this](bool state) {
+        m_on_event({state ? EventType::kButtonDown : EventType::kButtonUp, 0, 0});
     });
 }
 
-void
-EncoderInput::AttachListener(IListener* listener)
+ListenerCookie
+EncoderInput::AttachListener(std::function<void(Event)> on_event)
 {
-    m_listener = listener;
-}
+    m_on_event = std::move(on_event);
 
-IInput::State
-EncoderInput::GetState()
-{
-    auto button = m_button.GetState();
-
-    uint8_t state = 0;
-
-    if (button)
-    {
-        state |= std::to_underlying(IInput::StateType::kButtonDown);
-    }
-
-    return IInput::State(state);
+    return ListenerCookie([this]() { m_on_event = [](auto) { /* NOP */ }; });
 }

@@ -1,23 +1,7 @@
 #include "uart_event_listener.hh"
 
-namespace
-{
-class DummyListener final : public hal::IInput::IListener
-{
-public:
-    void OnInput(const hal::IInput::Event& event) override
-    {
-        // Do nothing
-    }
-};
-
-DummyListener g_dummy_listener;
-
-} // namespace
-
 UartEventListener::UartEventListener(hal::IUart& uart)
     : m_uart(uart)
-    , m_listener(&g_dummy_listener)
 {
 }
 
@@ -38,12 +22,9 @@ UartEventListener::OnActivation()
             m_gps_queue.push(gps_data);
             m_gps_semaphore.release();
         }
-        else if (std::holds_alternative<serializer::InputEventState>(v))
+        else if (std::holds_alternative<EventType>(v))
         {
-            auto event = std::get<serializer::InputEventState>(v);
-
-            m_state = event.state;
-            m_listener->OnInput(hal::IInput::Event {event.event});
+            m_on_event({std::get<EventType>(v), 0, 0});
         }
         else
         {
@@ -56,16 +37,12 @@ UartEventListener::OnActivation()
 }
 
 
-void
-UartEventListener::AttachListener(hal::IInput::IListener* listener)
+ListenerCookie
+UartEventListener::AttachListener(std::function<void(Event)> on_event)
 {
-    m_listener = listener;
-}
+    m_on_event = std::move(on_event);
 
-hal::IInput::State
-UartEventListener::GetState()
-{
-    return m_state;
+    return ListenerCookie([this]() { m_on_event = [](auto) { /* NOP */ }; });
 }
 
 

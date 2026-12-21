@@ -12,10 +12,10 @@ GpsSimulator::GpsSimulator(const MapMetadata& metadata,
     , m_application_state(application_state)
     , m_route_service(route_service)
 {
-    m_application_state_listener = m_application_state.AttachListener<AS::demo_mode>(GetSemaphore());
+    m_application_state_listener = m_application_state.AttachListener<AS::demo_mode>(GetNotifier());
 
     m_route_listener = m_route_service.AttachListener();
-    m_route_listener->AwakeOn(GetSemaphore());
+    m_route_listener->AwakeOn(GetNotifier());
 }
 
 std::optional<milliseconds>

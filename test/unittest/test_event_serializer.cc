@@ -2,6 +2,7 @@
 #include "test.hh"
 
 using namespace serializer;
+using EventType = hal::IInput::EventType;
 
 // https://stackoverflow.com/questions/208433/how-do-i-write-a-short-literal-in-c
 inline std::uint8_t
@@ -34,7 +35,7 @@ TEST_CASE("the deserializer handles entry data")
         auto v = d.Deserialize();
 
         REQUIRE_FALSE(std::holds_alternative<hal::RawGpsData>(v));
-        REQUIRE_FALSE(std::holds_alternative<InputEventState>(v));
+        REQUIRE_FALSE(std::holds_alternative<EventType>(v));
     }
 
     THEN("neither input nor gps data is dropped")
@@ -43,36 +44,23 @@ TEST_CASE("the deserializer handles entry data")
         auto v = d.Deserialize();
 
         REQUIRE_FALSE(std::holds_alternative<hal::RawGpsData>(v));
-        REQUIRE_FALSE(std::holds_alternative<InputEventState>(v));
+        REQUIRE_FALSE(std::holds_alternative<EventType>(v));
     }
 
     WHEN("the input matches input events")
     {
-        auto valid = std::array {std::to_underlying(hal::IInput::EventType::kRight),
-                                 std::to_underlying(hal::IInput::StateType::kButtonDown)};
-        auto invalid_1 = std::array {std::to_underlying(hal::IInput::EventType::kValueCount),
-                                     std::to_underlying(hal::IInput::StateType::kButtonDown)};
-        auto invalid_2 =
-            std::array {std::to_underlying(hal::IInput::EventType::kValueCount), 17_u8};
+        auto valid = std::array {std::to_underlying(EventType::kRight), 0_u8};
+        auto valid_with_state = std::array {std::to_underlying(EventType::kButtonDown), 1_u8};
+        auto invalid = std::array {std::to_underlying(EventType::kValueCount), 0_u8};
 
         AND_WHEN("the event is invalid")
         {
-            d.DoHandleEntry(invalid_1);
+            d.DoHandleEntry(invalid);
             auto v = d.Deserialize();
 
             THEN("it dropped")
             {
-                REQUIRE_FALSE(std::holds_alternative<InputEventState>(v));
-            }
-        }
-        AND_WHEN("the state is invalid")
-        {
-            d.DoHandleEntry(invalid_2);
-            auto v = d.Deserialize();
-
-            THEN("it dropped")
-            {
-                REQUIRE_FALSE(std::holds_alternative<InputEventState>(v));
+                REQUIRE_FALSE(std::holds_alternative<EventType>(v));
             }
         }
         AND_WHEN("the input is valid")
@@ -83,13 +71,19 @@ TEST_CASE("the deserializer handles entry data")
             THEN("it can be read")
             {
                 REQUIRE_FALSE(std::holds_alternative<hal::RawGpsData>(v));
-                REQUIRE(std::holds_alternative<InputEventState>(v));
+                REQUIRE(std::holds_alternative<EventType>(v));
+                REQUIRE(std::get<EventType>(v) == EventType::kRight);
+            }
+        }
+        AND_WHEN("an older IO board sends the button state in the reserved byte")
+        {
+            d.DoHandleEntry(valid_with_state);
+            auto v = d.Deserialize();
 
-                auto ev = std::get<InputEventState>(v).event;
-                auto st = std::get<InputEventState>(v).state;
-
-                REQUIRE(ev == hal::IInput::EventType::kRight);
-                REQUIRE(st.IsActive(hal::IInput::StateType::kButtonDown));
+            THEN("the event can be read, and the state is ignored")
+            {
+                REQUIRE(std::holds_alternative<EventType>(v));
+                REQUIRE(std::get<EventType>(v) == EventType::kButtonDown);
             }
         }
     }
@@ -113,7 +107,7 @@ TEST_CASE("the deserializer handles entry data")
 
             THEN("it's deserialized, but nothing else")
             {
-                REQUIRE_FALSE(std::holds_alternative<InputEventState>(v));
+                REQUIRE_FALSE(std::holds_alternative<EventType>(v));
                 REQUIRE(std::holds_alternative<hal::RawGpsData>(v));
 
                 auto gps_data = std::get<hal::RawGpsData>(v);
@@ -162,7 +156,7 @@ TEST_CASE("the deserializer handles entry data")
             THEN("nothing is deserialized")
             {
                 REQUIRE_FALSE(std::holds_alternative<hal::RawGpsData>(v));
-                REQUIRE_FALSE(std::holds_alternative<InputEventState>(v));
+                REQUIRE_FALSE(std::holds_alternative<EventType>(v));
             }
         }
     }
@@ -174,11 +168,19 @@ TEST_CASE("serialized data can be deserialized")
 
     WHEN("an input event is serialized")
     {
-        auto input_event = InputEventState {
-            .event = hal::IInput::EventType::kLeft,
-            .state = hal::IInput::State(std::to_underlying(hal::IInput::StateType::kSwitchUp)),
-        };
+        auto input_event = EventType::kLeft;
         auto data = Serialize(input_event);
+
+        THEN("the format is the one older firmware expects")
+        {
+            // Start, length, event, reserved and checksum
+            REQUIRE(data.size() == 5);
+            REQUIRE(data[0] == 0xff);
+            REQUIRE(data[1] == 2);
+            REQUIRE(data[2] == 3);
+            REQUIRE(data[3] == 0);
+            REQUIRE(data[4] == (0xff ^ 2 ^ 3));
+        }
 
         THEN("it can be deserialized")
         {
@@ -186,15 +188,13 @@ TEST_CASE("serialized data can be deserialized")
             d.PushData(data);
             auto v = d.Deserialize();
 
-            REQUIRE(std::holds_alternative<InputEventState>(v));
-            auto ev = std::get<InputEventState>(v);
-            REQUIRE(ev.event == input_event.event);
-            REQUIRE(ev.state.Raw() == input_event.state.Raw());
+            REQUIRE(std::holds_alternative<EventType>(v));
+            REQUIRE(std::get<EventType>(v) == input_event);
 
             AND_THEN("no more events are deserialized")
             {
                 auto v2 = d.Deserialize();
-                REQUIRE_FALSE(std::holds_alternative<InputEventState>(v2));
+                REQUIRE_FALSE(std::holds_alternative<EventType>(v2));
                 REQUIRE_FALSE(std::holds_alternative<hal::RawGpsData>(v2));
             }
         }
@@ -208,7 +208,7 @@ TEST_CASE("serialized data can be deserialized")
 
             THEN("it is dropped")
             {
-                REQUIRE_FALSE(std::holds_alternative<InputEventState>(v));
+                REQUIRE_FALSE(std::holds_alternative<EventType>(v));
             }
         }
 
@@ -220,7 +220,7 @@ TEST_CASE("serialized data can be deserialized")
 
             THEN("it is dropped")
             {
-                REQUIRE_FALSE(std::holds_alternative<InputEventState>(v));
+                REQUIRE_FALSE(std::holds_alternative<EventType>(v));
             }
         }
 
@@ -232,7 +232,7 @@ TEST_CASE("serialized data can be deserialized")
 
             THEN("it is dropped")
             {
-                REQUIRE_FALSE(std::holds_alternative<InputEventState>(v));
+                REQUIRE_FALSE(std::holds_alternative<EventType>(v));
             }
         }
 
@@ -245,7 +245,7 @@ TEST_CASE("serialized data can be deserialized")
 
             THEN("the event is deserialized")
             {
-                REQUIRE(std::holds_alternative<InputEventState>(v));
+                REQUIRE(std::holds_alternative<EventType>(v));
             }
         }
     }
@@ -298,14 +298,8 @@ TEST_CASE("serialized data can be deserialized")
 
     WHEN("a string of events are sent")
     {
-        auto i0 = InputEventState {
-            .event = hal::IInput::EventType::kLeft,
-            .state = hal::IInput::State(std::to_underlying(hal::IInput::StateType::kSwitchUp)),
-        };
-        auto i1 = InputEventState {
-            .event = hal::IInput::EventType::kSwitchDown,
-            .state = hal::IInput::State(std::to_underlying(hal::IInput::StateType::kButtonDown)),
-        };
+        auto i0 = EventType::kLeft;
+        auto i1 = EventType::kButtonDown;
         hal::RawGpsData g0 {.position = std::nullopt, .heading = std::nullopt, .speed = 13.0f};
 
         std::vector<uint8_t> all_data;
@@ -324,14 +318,12 @@ TEST_CASE("serialized data can be deserialized")
             auto v1 = d.Deserialize();
             auto v2 = d.Deserialize();
 
-            REQUIRE(std::holds_alternative<InputEventState>(v0));
-            REQUIRE(std::holds_alternative<InputEventState>(v1));
+            REQUIRE(std::holds_alternative<EventType>(v0));
+            REQUIRE(std::holds_alternative<EventType>(v1));
             REQUIRE(std::holds_alternative<hal::RawGpsData>(v2));
 
-            REQUIRE(std::get<InputEventState>(v0).event == i0.event);
-            REQUIRE(std::get<InputEventState>(v0).state.Raw() == i0.state.Raw());
-            REQUIRE(std::get<InputEventState>(v1).event == i1.event);
-            REQUIRE(std::get<InputEventState>(v1).state.Raw() == i1.state.Raw());
+            REQUIRE(std::get<EventType>(v0) == i0);
+            REQUIRE(std::get<EventType>(v1) == i1);
             REQUIRE(std::get<hal::RawGpsData>(v2).position == std::nullopt);
             REQUIRE(std::get<hal::RawGpsData>(v2).heading == std::nullopt);
             REQUIRE(std::get<hal::RawGpsData>(v2).speed.has_value());

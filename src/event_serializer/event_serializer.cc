@@ -99,13 +99,10 @@ Deserializer::HandleEntry(std::span<const uint8_t> data)
 {
     if (data.size() == 2)
     {
-        // Input + state
-        auto event_limit = std::to_underlying(hal::IInput::EventType::kValueCount);
-
-        // Check limits
-        if (data[0] < event_limit && data[1] < 16)
+        // Input + a reserved byte (the button state, from older IO boards)
+        if (data[0] < std::to_underlying(hal::IInput::EventType::kValueCount))
         {
-            m_input_events.push({hal::IInput::EventType {data[0]}, hal::IInput::State {data[1]}});
+            m_input_events.push(hal::IInput::EventType {data[0]});
         }
     }
 
@@ -147,12 +144,12 @@ Deserializer::HandleEntry(std::span<const uint8_t> data)
     }
 }
 
-std::variant<std::monostate, hal::RawGpsData, InputEventState>
+std::variant<std::monostate, hal::RawGpsData, hal::IInput::EventType>
 Deserializer::Deserialize()
 {
     if (m_input_events.empty() == false)
     {
-        InputEventState event = m_input_events.front();
+        auto event = m_input_events.front();
         m_input_events.pop();
         return event;
     }
@@ -171,13 +168,11 @@ namespace
 {
 
 void
-DoSerialize(const serializer::InputEventState& data, etl::vector<uint8_t, 32>& str)
+DoSerialize(const hal::IInput::EventType& event, etl::vector<uint8_t, 32>& str)
 {
     str.push_back(2); // size
-    auto raw_state = data.state.Raw();
-
-    str.push_back(std::to_underlying(data.event));
-    str.push_back(raw_state);
+    str.push_back(std::to_underlying(event));
+    str.push_back(0); // Reserved, but expected by older firmware
 }
 
 void
@@ -233,6 +228,6 @@ Serialize(const T& data)
 }
 
 template etl::vector<uint8_t, 32> Serialize(const hal::RawGpsData& data);
-template etl::vector<uint8_t, 32> Serialize(const InputEventState& data);
+template etl::vector<uint8_t, 32> Serialize(const hal::IInput::EventType& data);
 
 } // namespace serializer

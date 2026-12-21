@@ -9,6 +9,7 @@
 #include "version.hh"
 
 #include <cmath>
+#include <fmt/format.h>
 #include <numbers>
 
 
@@ -28,15 +29,17 @@ UserInterface::UserInterface(ApplicationState& application_state,
     , m_application_state(application_state)
     , m_tile_producer(tile_producer)
     , m_display(display)
-    , m_input(input)
     , m_route_service(route_service)
     , m_ota_updater(ota_updater)
     , m_gps_port(std::move(gps_port))
     , m_route_listener(std::move(route_listener))
 {
-    input.AttachListener(this);
-    m_gps_port->AwakeOn(GetSemaphore());
-    m_route_listener->AwakeOn(GetSemaphore());
+    m_input_listener = input.AttachListener([this](auto event) {
+        m_input_queue.push(event);
+        Awake();
+    });
+    m_gps_port->AwakeOn(GetNotifier());
+    m_route_listener->AwakeOn(GetNotifier());
 }
 
 void
@@ -90,7 +93,7 @@ UserInterface::OnStartup()
 
         lv_msgbox_add_title(mbox, "Software updated");
         lv_msgbox_add_text(mbox,
-                           std::format("The software has been updated to {}. Will "
+                           fmt::format("The software has been updated to {}. Will "
                                        "be marked valid after 10 seconds",
                                        kSoftwareVersion)
                                .c_str());
@@ -204,7 +207,7 @@ UserInterface::EnterMenu()
 
             return std::nullopt;
         });
-        m_gps_port->AwakeOn(GetSemaphore());
+        m_gps_port->AwakeOn(GetNotifier());
     });
 
     m_menu_screen->Activate();
@@ -217,13 +220,6 @@ UserInterface::EnterOtaUpdatingScreen()
 
     m_updating_screen = std::make_unique<UpdatingScreen>(*this);
     m_updating_screen->Activate();
-}
-
-void
-UserInterface::OnInput(const hal::IInput::Event& event)
-{
-    m_input_queue.push(event);
-    Awake();
 }
 
 void

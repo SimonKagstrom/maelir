@@ -5,7 +5,6 @@
 #include "route_iterator.hh"
 #include "tile.hh"
 
-#include <etl/mutex.h>
 #include <etl/queue_spsc_atomic.h>
 #include <etl/vector.h>
 

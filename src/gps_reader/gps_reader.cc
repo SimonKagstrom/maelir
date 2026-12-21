@@ -81,7 +81,7 @@ GpsReader::AttachListener()
 std::optional<milliseconds>
 GpsReader::OnActivation()
 {
-    auto data = m_gps.WaitForData(GetSemaphore());
+    auto data = m_gps.WaitForData(GetNotifier());
 
     if (data->position)
     {

@@ -46,7 +46,7 @@ protected:
 };
 
 
-class UserInterface : public os::BaseThread, public hal::IInput::IListener
+class UserInterface : public os::BaseThread
 {
 public:
     friend class ScreenBase;
@@ -76,8 +76,6 @@ private:
     void OnStartup() final;
     std::optional<milliseconds> OnActivation() final;
 
-    void OnInput(const hal::IInput::Event& event) final;
-
 
     static void StaticLvglEncoderRead(lv_indev_t* indev, lv_indev_data_t* data);
     static void
@@ -99,7 +97,6 @@ private:
     TileProducer& m_tile_producer;
 
     hal::IDisplay& m_display;
-    hal::IInput& m_input;
     RouteService& m_route_service;
     OtaUpdater& m_ota_updater;
 
@@ -141,4 +138,7 @@ private:
     bool m_position_select_vertical {false};
 
     uint32_t m_next_redraw_time {0};
+
+    // Last, to detach before the queue is destroyed
+    ListenerCookie m_input_listener;
 };

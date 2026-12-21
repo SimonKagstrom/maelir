@@ -14,7 +14,7 @@ GpsListener::AttachListener(std::function<void(hal::RawGpsData&)> on_data)
 std::optional<milliseconds>
 GpsListener::OnActivation()
 {
-    auto data = m_gps.WaitForData(GetSemaphore());
+    auto data = m_gps.WaitForData(GetNotifier());
 
     if (data)
     {

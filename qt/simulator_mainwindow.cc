@@ -34,41 +34,16 @@ MainWindow::GetDisplay()
     return *m_display;
 }
 
-void
-MainWindow::AttachListener(hal::IInput::IListener* listener)
+ListenerCookie
+MainWindow::AttachListener(std::function<void(Event)> on_event)
 {
-    m_input_listener = listener;
-}
+    m_on_event = std::move(on_event);
 
-hal::IInput::State
-MainWindow::GetState()
-{
-    return State(m_state);
+    return ListenerCookie([this]() { m_on_event = [](auto) { /* NOP */ }; });
 }
 
 void
 MainWindow::ButtonEvent(hal::IInput::EventType type)
 {
-    Event event;
-    event.type = type;
-
-    using Ev = hal::IInput::EventType;
-    using State = hal::IInput::StateType;
-
-    // Real hardware should handle this via reads of the pin
-    switch (type)
-    {
-    case Ev::kButtonDown:
-        m_state |= std::to_underlying(State::kButtonDown);
-        break;
-    case Ev::kButtonUp:
-        m_state &= ~std::to_underlying(State::kButtonDown);
-        break;
-
-    default:
-        break;
-    }
-
-    assert(m_input_listener);
-    m_input_listener->OnInput(event);
+    m_on_event({type, 0, 0});
 }

@@ -5,6 +5,7 @@
 #include "version.hh"
 
 #include <array>
+#include <fmt/format.h>
 #include <string_view>
 
 constexpr auto kColorModeOptions = std::to_array<std::string_view>({
@@ -127,7 +128,7 @@ UserInterface::MainMenuScreen::MainMenuScreen(UserInterface& parent,
         m_on_close();
     });
 
-    settings_page.AddEntry(std::format("OTA update ({})", kSoftwareVersion), [this]() {
+    settings_page.AddEntry(fmt::format("OTA update ({})", kSoftwareVersion), [this]() {
         auto qw = m_parent.m_application_state
                       .CheckoutQueuedWriter<AS::ota_update_active, AS::demo_mode>();
         qw.Set<AS::ota_update_active>(true);

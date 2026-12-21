@@ -6,9 +6,11 @@ UartEventForwarder::UartEventForwarder(hal::IUart& send_uart,
                                        hal::IInput& input,
                                        GpsListener& gps_listener)
     : m_send_uart(send_uart)
-    , m_input(input)
 {
-    m_input.AttachListener(this);
+    m_input_listener = input.AttachListener([this](auto event) {
+        m_input_queue.push(event);
+        Awake();
+    });
 
     gps_listener.AttachListener([this](hal::RawGpsData data) {
         m_gps_queue.push(data);
@@ -26,8 +28,7 @@ UartEventForwarder::OnActivation()
 
     while (m_input_queue.pop(event))
     {
-        auto d =
-            serializer::Serialize(serializer::InputEventState {event.type, m_input.GetState()});
+        auto d = serializer::Serialize(event.type);
 
         std::ranges::copy(d, std::back_inserter(m_buffer));
     }
@@ -46,11 +47,4 @@ UartEventForwarder::OnActivation()
     }
 
     return std::nullopt;
-}
-
-void
-UartEventForwarder::OnInput(const hal::IInput::Event& event)
-{
-    m_input_queue.push(event);
-    Awake();
 }
